@@ -105,6 +105,9 @@ pre{background:#0a0f1b;border:1px solid var(--line);border-radius:10px;padding:1
 <section id="data" class="hide">
  <div class="card"><h3>Sensor MPU6500</h3><table class="dt" id="tSensor"></table></div>
  <div class="card"><h3>Perhitungan sudut & PID</h3><table class="dt" id="tPid"></table></div>
+ <div class="card"><h3>Encoder roda</h3><table class="dt" id="tEnc"></table>
+  <p class="hint">Hitungan total naik saat roda maju, turun saat mundur. RPM + = maju.</p></div>
+ <div class="card"><h3>Rincian Target</h3><table class="dt" id="tTgt"></table></div>
  <div class="card"><h3>PWM ke motor (0-255)</h3><table class="dt" id="tPwm"></table>
   <p class="hint">PWM akhir sudah termasuk deadzone & arah motor. + = maju, − = mundur. IN1/IN2 motor kiri, IN3/IN4 motor kanan.</p></div>
 </section>
@@ -137,7 +140,9 @@ function connect(){ws=new WebSocket('ws://'+(location.hostname||'192.168.4.1')+'
   const f=(v,n)=>(v>=0?'+':'')+v.toFixed(n),tb=(id,rows)=>{$(id).innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')};
   if(s.ax!==undefined){tb('tSensor',[['Accel X (g)',f(s.ax,3)],['Accel Y (g)',f(s.ay,3)],['Accel Z (g)',f(s.az,3)],['Gyro X (°/s)',f(s.gx,2)],['Gyro Y (°/s)',f(s.gy,2)],['Gyro Z (°/s)',f(s.gz,2)]]);
    tb('tPid',[['Sudut dari accel',f(s.acc,2)+'°'],['Laju gyro (koreksi)',f(s.gr,2)+'°/s'],['SUDUT (filter)',f(s.a,2)+'°'],['Target',f(s.t,2)+'°'],['P = Kp×error',f(s.P,1)],['I = Ki×integral',f(s.I,1)],['D = Kd×gyro',f(s.D,1)],['OUTPUT PID',f(s.o,1)]]);
-   tb('tPwm',[['PWM motor kiri',f(s.pl,0)],['PWM motor kanan',f(s.pr,0)],['IN1 (kiri)',s.d1],['IN2 (kiri)',s.d2],['IN3 (kanan)',s.d3],['IN4 (kanan)',s.d4]])}
+   tb('tPwm',[['PWM motor kiri',f(s.pl,0)],['PWM motor kanan',f(s.pr,0)],['IN1 (kiri)',s.d1],['IN2 (kiri)',s.d2],['IN3 (kanan)',s.d3],['IN4 (kanan)',s.d4]]);
+   if(s.el!==undefined){tb('tEnc',[['Hitungan total kiri',s.el],['Hitungan total kanan',s.er],['RPM kiri',f(s.rl,1)],['RPM kanan',f(s.rr,1)],['Kecepatan rata-rata (pulsa/loop)',f(s.vf,2)],['Waktu loop kontrol',s.dt.toFixed(2)+' ms']]);
+    tb('tTgt',[['Setpoint',f(s.sp,2)+'°'],['+ condong joystick',f(s.lc,2)+'°'],['+ auto-trim',f(s.tr,2)+'°'],['− rem encoder (kSpeed '+s.ks.toFixed(3)+')',f(s.br,2)+'°'],['= Target',f(s.t,2)+'°']])}}
   hist.push([s.a,s.t,s.o/10]);if(hist.length>100)hist.shift();draw()}}
 connect();
 function draw(){const c=$('chart'),g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);let m=5;hist.forEach(h=>h.forEach(v=>m=Math.max(m,Math.abs(v))));m=Math.ceil(m/5)*5;
@@ -183,19 +188,19 @@ const int MOTOR_L_DIR = -1;    // balik arah motor kiri (1 atau -1)
 const int MOTOR_R_DIR = 1;   // balik arah motor kanan (1 atau -1)
 const int ENC_L_DIR   = 1;    // samakan dengan hasil tes roda (1 atau -1)
 const int ENC_R_DIR   = -1;   // samakan dengan hasil tes roda (1 atau -1)
-const int TURN_SIGN   = 1;    // balik arah belok (1 atau -1)
+const int TURN_SIGN   = -1;   // balik arah belok (1 atau -1) -> -1: joystick kanan = belok kanan
 
 // PID awal
-float Kp = 20.0;
-float Ki = 0.0;       // mulai 0; naikkan setelah Kp & Kd pas
-float Kd = 0.8;
-float setpoint = 0.0; // sudut saat robot benar-benar seimbang (pakai 'z')
+float Kp = 38.0;     // hasil tuning akhir
+float Ki = 200.0;    // hasil tuning akhir
+float Kd = 0.3;      // hasil tuning akhir
+float setpoint = -0.15; // sudut saat robot benar-benar seimbang (pakai 'z')
 
 // Gerak
-float maxLean = 4.0;
-float maxTurn = 60.0;
+float maxLean = 8.0;
+float maxTurn = 140.0;
 const float LEAN_SLEW = 20.0;
-int speedPct = 50;
+int speedPct = 20;
 
 const float FALL_ANGLE = 40.0;
 const float RESTART_ANGLE = 8.0;     // (dulu 5.0)
@@ -223,6 +228,12 @@ volatile long encL = 0, encR = 0;
 void IRAM_ATTR isrL() { if (digitalRead(ENC_L2)) encL++; else encL--; }
 void IRAM_ATTR isrR() { if (digitalRead(ENC_R2)) encR++; else encR--; }
 float velFilt = 0;                 // kecepatan roda terfilter (pulse per loop)
+// --- tambahan untuk tampilan data ---
+const float ENC_CPR = 11.0f * 35.5f;   // pulsa encoder per 1 putaran roda (hitung tepi naik)
+long encTotL = 0, encTotR = 0;         // total hitungan encoder sejak menyala
+float rpmL = 0, rpmR = 0;              // kecepatan roda kiri/kanan (rpm, terfilter)
+float brakeNow = 0;                    // koreksi rem encoder (derajat)
+float dtNow = 0;                       // waktu 1 langkah kontrol (ms)
 
 float gyroOffset = 0;
 float angle = 0;
@@ -467,6 +478,7 @@ void controlStep() {
   float dt = (nowUs - lastUs) * 1e-6f;
   lastUs = nowUs;
   if (dt < 0.001f || dt > 0.02f) dt = DT;          // pakai dt ASLI
+  dtNow = dt * 1000.0f;
 
   // Pengaman joystick web
   if (driveFromWeb && millis() - lastDriveMs > 500) {
@@ -498,6 +510,9 @@ void controlStep() {
   encL = 0; encR = 0;
   interrupts();
   velFilt = velFilt * 0.85f + ((dL + dR) * 0.5f) * 0.15f;
+  encTotL += dL; encTotR += dR;
+  rpmL = rpmL * 0.85f + (dL / ENC_CPR / dt * 60.0f) * 0.15f;
+  rpmR = rpmR * 0.85f + (dR / ENC_CPR / dt * 60.0f) * 0.15f;
 
   float leanTarget = driveFwd * maxLean * speedPct / 100.0f;
   float step = LEAN_SLEW * dt;
@@ -511,6 +526,7 @@ void controlStep() {
   }
   float brake = (!fallen && motorsEnabled && driveFwd == 0) ? velFilt * kSpeed : 0;
   brake = constrain(brake, -4.0f, 4.0f);
+  brakeNow = brake;
   targetAngle = setpoint + leanCur + trim - brake;
 
   // 4. PID (output positif = roda maju)
@@ -677,15 +693,17 @@ void wsEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t len) {
 }
 
 void sendTelemetry() {
-  char b[640];
+  char b[1000];
   const char *st = fallen ? "JATUH" : (motorsEnabled ? "AKTIF" : "OFF");
   snprintf(b, sizeof(b),
     "{\"a\":%.2f,\"t\":%.2f,\"o\":%.1f,\"st\":\"%s\",\"en\":%d,\"kp\":%.2f,\"ki\":%.2f,\"kd\":%.3f,\"sp\":%.2f,\"lean\":%.1f,\"turn\":%.0f,\"spd\":%d,"
     "\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"gx\":%.2f,\"gy\":%.2f,\"gz\":%.2f,\"acc\":%.2f,\"gr\":%.2f,"
-    "\"P\":%.1f,\"I\":%.1f,\"D\":%.1f,\"pl\":%d,\"pr\":%d,\"d1\":%d,\"d2\":%d,\"d3\":%d,\"d4\":%d}",
+    "\"P\":%.1f,\"I\":%.1f,\"D\":%.1f,\"pl\":%d,\"pr\":%d,\"d1\":%d,\"d2\":%d,\"d3\":%d,\"d4\":%d,"
+    "\"el\":%ld,\"er\":%ld,\"rl\":%.1f,\"rr\":%.1f,\"vf\":%.2f,\"tr\":%.2f,\"br\":%.2f,\"lc\":%.2f,\"ks\":%.3f,\"dt\":%.2f}",
     angle, targetAngle, output, st, motorsEnabled ? 1 : 0, Kp, Ki, Kd, setpoint, maxLean, maxTurn, speedPct,
     rawAx, rawAy, rawAz, rawGx, rawGy, rawGz, accAngleNow, gyroRate,
-    pTerm, iTerm, dTerm, pwmL, pwmR, dutyPin[0], dutyPin[1], dutyPin[2], dutyPin[3]);
+    pTerm, iTerm, dTerm, pwmL, pwmR, dutyPin[0], dutyPin[1], dutyPin[2], dutyPin[3],
+    encTotL, encTotR, rpmL, rpmR, velFilt, trim, brakeNow, leanCur, kSpeed, dtNow);
   ws.broadcastTXT(b);
 }
 
@@ -741,17 +759,19 @@ void loop() {
     lastPrint = millis();
     const char *state = fallen ? "JATUH" : (motorsEnabled ? "AKTIF" : "OFF");
     if (rawLog) {
-      Serial.printf("sudut:%.2f,target:%.2f,accSudut:%.2f,gyro:%.1f,out:%.1f,vel:%.2f,pwmKiri:%d,pwmKanan:%d\n",
-                    angle, targetAngle, accAngleNow, gyroRate, output, velFilt, pwmL, pwmR);
+      Serial.printf("sudut:%.2f,target:%.2f,accSudut:%.2f,gyro:%.1f,out:%.1f,rpmKiri:%.1f,rpmKanan:%.1f,pwmKiri:%d,pwmKanan:%d\n",
+                    angle, targetAngle, accAngleNow, gyroRate, output, rpmL, rpmR, pwmL, pwmR);
     } else {
       Serial.printf("ACC[g] x=%+.3f y=%+.3f z=%+.3f | GYRO[dps] x=%+7.2f y=%+7.2f z=%+7.2f | "
                     "accSudut=%+6.2f gyroRate=%+7.2f SUDUT=%+6.2f target=%+5.2f | "
-                    "P=%+7.1f I=%+6.1f D=%+7.1f OUT=%+6.1f | VEL=%+5.2f | PWM kiri=%+4d kanan=%+4d "
-                    "(IN1=%3d IN2=%3d IN3=%3d IN4=%3d) | %s\n",
+                    "trim=%+5.2f rem=%+5.2f | P=%+7.1f I=%+6.1f D=%+7.1f OUT=%+6.1f | "
+                    "ENC kiri=%ld (%+6.1f rpm) kanan=%ld (%+6.1f rpm) VEL=%+5.2f | PWM kiri=%+4d kanan=%+4d "
+                    "(IN1=%3d IN2=%3d IN3=%3d IN4=%3d) | dt=%.2fms | %s\n",
                     rawAx, rawAy, rawAz, rawGx, rawGy, rawGz,
                     accAngleNow, gyroRate, angle, targetAngle,
-                    pTerm, iTerm, dTerm, output, velFilt, pwmL, pwmR,
-                    dutyPin[0], dutyPin[1], dutyPin[2], dutyPin[3], state);
+                    trim, brakeNow, pTerm, iTerm, dTerm, output,
+                    encTotL, rpmL, encTotR, rpmR, velFilt, pwmL, pwmR,
+                    dutyPin[0], dutyPin[1], dutyPin[2], dutyPin[3], dtNow, state);
     }
   }
   delay(1);
