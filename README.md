@@ -23,7 +23,7 @@ Self-Balancing Robot merupakan implementasi sistem *inverted pendulum* pada robo
 | 2 | Sensor IMU | MPU6500 6-DOF, I2C (0x68) | 1 | 25.000 *(pinjam praktikum)* | 25.000 |
 | 3 | Motor Driver | L298N Dual H-Bridge, 2 A/channel | 1 | 26.640 | 26.640 |
 | 4 | Motor DC + Encoder | JGA25-370 12 V 170 rpm, gear 1:35,5, encoder 11 PPR | 2 | 135.000 | 270.000 |
-| 5 | Roda | Roda 65 mm, dudukan hex 12 mm | 2 | 27.000 *(pinjam)* | 54.000 |
+| 5 | Roda | Roda 65 mm, dudukan hex 12 mm | 2 | 27.000 | 54.000 |
 | 6 | Kopling | Kopling hex kuningan 18 mm, lubang 4 mm | 2 | 47.000 | 94.000 |
 | 7 | Baterai | Li-ion 18650 3,7 V (3S seri = 11,1 V) | 3 | 13.500 | 40.500 |
 | 8 | Holder Baterai | Holder 18650 3 slot seri, pegas | 1 | 12.000 | 12.000 |
