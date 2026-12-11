@@ -19,11 +19,11 @@ Self-Balancing Robot merupakan implementasi sistem *inverted pendulum* pada robo
 ## 3. Spesifikasi Hardware & Bill of Materials (BOM)
 | No | Komponen | Spesifikasi | Jumlah | Harga Satuan (Rp) | Subtotal (Rp) |
 | :---: | :--- | :--- | :---: | ---: | ---: |
-| 1 | Mikrokontroler | ESP32 DevKit V1 30 pin (WiFi + Bluetooth) | 1 | 0 *(pinjam praktikum)* | 0 |
-| 2 | Sensor IMU | MPU6500 6-DOF, I2C (0x68) | 1 | 0 *(pinjam praktikum)* | 0 |
+| 1 | Mikrokontroler | ESP32 DevKit V1 30 pin (WiFi + Bluetooth) | 1 | 60.000 *(pinjam praktikum)* | 60.000 |
+| 2 | Sensor IMU | MPU6500 6-DOF, I2C (0x68) | 1 | 25.000 *(pinjam praktikum)* | 25.000 |
 | 3 | Motor Driver | L298N Dual H-Bridge, 2 A/channel | 1 | 26.640 | 26.640 |
-| 4 | Motor DC + Encoder | JGA25-370 12 V 170 rpm, gear 1:35,5, encoder 11 PPR | 2 | 0 | 0 |
-| 5 | Roda | Roda 65 mm, dudukan hex 12 mm | 2 | 27.000 | 54.000 |
+| 4 | Motor DC + Encoder | JGA25-370 12 V 170 rpm, gear 1:35,5, encoder 11 PPR | 2 | 135.000 | 270.000 |
+| 5 | Roda | Roda 65 mm, dudukan hex 12 mm | 2 | 27.000 *(pinjam)* | 54.000 |
 | 6 | Kopling | Kopling hex kuningan 18 mm, lubang 4 mm | 2 | 47.000 | 94.000 |
 | 7 | Baterai | Li-ion 18650 3,7 V (3S seri = 11,1 V) | 3 | 13.500 | 40.500 |
 | 8 | Holder Baterai | Holder 18650 3 slot seri, pegas | 1 | 12.000 | 12.000 |
@@ -38,8 +38,10 @@ Self-Balancing Robot merupakan implementasi sistem *inverted pendulum* pada robo
 | 17 | Kabel | AWG 24 serabut | 1 | 15.000 | 15.000 |
 | 18 | Timah Solder | Paragon 0,8 mm | 1 | 15.000 | 15.000 |
 | 19 | Baut & Mur | M3×8 ×10, M3×15 ×26, M3×25 ×4 + mur M3 ×40 | 1 set | 20.000 | 20.000 |
-| 20 | Sasis | 3D print PLA ±110 g (deck, dudukan motor, klem, pilar, bumper) | 1 | 0 | 0 |
-| | **Total Biaya Riil** | | | | **Rp356.986** |
+| 20 | Sasis | 3D print PLA ±110 g (deck, dudukan motor, klem, pilar, bumper); PLA 1 kg = Rp133.000 | 110 g | 133/gram | 14.630 |
+| | **Total Biaya Robot** | | | | **Rp726.616** |
+
+*Komponen bertanda (pinjam) tetap dihitung dengan harga pasar agar total mencerminkan biaya keseluruhan robot.*
 
 ---
 
